@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI虚拟仿真 - 热力环流实验</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Three.js (使用r128版本，支持传统script标签加载) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- 顶部标题栏 -->
+        <header class="header">
+            <h1>🌡️ AI虚拟仿真 - 热力环流实验</h1>
+            <p class="subtitle">高中地理 · 大气的运动</p>
+            <div class="tips-bar" id="tipsBar">
+                💡 提示：拖拽酒精灯和冰块改变位置，调节温差观察环流强度变化
+            </div>
+        </header>
+
+        <div class="main-content">
+            <!-- 左侧控制面板 -->
+            <aside class="control-panel">
+                <div class="panel-section">
+                    <h3>🎛️ 参数设置</h3>
+                    <div class="control-item">
+                        <label>A区温度（受热区）</label>
+                        <div class="slider-container">
+                            <input type="range" id="tempA" min="20" max="50" value="20">
+                            <span id="tempAValue">20°C</span>
+                        </div>
+                    </div>
+                    <div class="control-item">
+                        <label>B区温度（冷却区）</label>
+                        <div class="slider-container">
+                            <input type="range" id="tempB" min="-10" max="20" value="0">
+                            <span id="tempBValue">0°C</span>
+                        </div>
+                    </div>
+                    <div class="control-item">
+                        <label>温差：<span id="tempDiff">20°C</span></label>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>👁️ 视图切换</h3>
+                    <div class="view-buttons">
+                        <button class="view-btn active" data-view="flow">气流视图</button>
+                        <button class="view-btn" data-view="pressure">等压面视图</button>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>🎬 实验控制</h3>
+                    <div class="action-buttons">
+                        <button id="startBtn" class="action-btn primary">▶ 开始模拟</button>
+                        <button id="resetBtn" class="action-btn">↺ 重置</button>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>🌍 场景切换</h3>
+                    <select id="sceneSelect">
+                        <option value="basic">基础热力环流</option>
+                        <option value="seabreeze">海陆风</option>
+                        <option value="mountain">山谷风</option>
+                        <option value="city">城市热岛</option>
+                        <option value="gutuo">闽南古厝穿堂风</option>
+                    </select>
+                </div>
+
+                <div class="panel-section">
+                    <h3>📊 学情分析</h3>
+                    <button id="reportBtn" class="action-btn primary" style="width: 100%;">生成学情报告</button>
+                </div>
+            </aside>
+
+            <!-- 中间仿真区域 -->
+            <main class="simulation-area">
+                <button id="fullscreenBtn" class="fullscreen-btn" title="全屏">⛶</button>
+                <canvas id="simulationCanvas"></canvas>
+                <!-- 3D场景容器（古厝穿堂风） -->
+                <div id="threeDContainer" class="three-d-container hidden"></div>
+                <div class="simulation-labels" id="simulationLabels">
+                    <div class="label label-a">A区（受热）</div>
+                    <div class="label label-b">B区（冷却）</div>
+                </div>
+                <!-- 气压显示 -->
+                <div id="pressureOverlay" class="pressure-overlay hidden">
+                    <div class="pressure-label high-ground">高压</div>
+                    <div class="pressure-label low-ground">低压</div>
+                    <div class="pressure-label low-high">低压</div>
+                    <div class="pressure-label high-high">高压</div>
+                </div>
+            </main>
+
+            <!-- 右侧信息面板 -->
+            <aside class="info-panel">
+                <div class="panel-section">
+                    <h3>📊 实时数据</h3>
+                    <div class="data-item">
+                        <span class="data-label">环流强度</span>
+                        <div class="progress-bar">
+                            <div id="flowStrength" class="progress-fill" style="width: 50%"></div>
+                        </div>
+                        <span id="flowStrengthText">中等</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">A区气压</span>
+                        <span id="pressureA">1010 hPa</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">B区气压</span>
+                        <span id="pressureB">1020 hPa</span>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>🤖 AI学习助手</h3>
+                    <div class="chat-container" id="chatContainer">
+                        <div class="chat-message ai">
+                            <div class="avatar">🤖</div>
+                            <div class="message">你好！我是AI学习助手。在实验过程中有任何疑问都可以问我哦~</div>
+                        </div>
+                    </div>
+                    <div class="chat-input-container">
+                        <input type="text" id="chatInput" placeholder="输入你的问题...">
+                        <button id="sendBtn">发送</button>
+                    </div>
+                    <div class="quick-questions">
+                        <button class="quick-btn" data-q="为什么热的地方气压反而低？">为什么热的地方气压低？</button>
+                        <button class="quick-btn" data-q="什么是等压面？">什么是等压面？</button>
+                        <button class="quick-btn" data-q="温差对环流有什么影响？">温差的影响？</button>
+                    </div>
+                    <button id="startQuizBtn" class="action-btn primary" style="width: 100%; margin-top: 10px;">📝 开始测试</button>
+                </div>
+
+                <div class="panel-section">
+                    <h3>📝 探究记录</h3>
+                    <div id="experimentLog" class="experiment-log">
+                        <p class="log-hint">实验开始后，系统将自动记录你的操作...</p>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- 底部状态栏 -->
+        <footer class="footer">
+            <div class="status">
+                <span class="status-dot"></span>
+                <span id="statusText">准备就绪</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 学情分析模态框 -->
+    <div id="reportModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📈 AI学情诊断报告</h2>
+                <button class="close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="report-section">
+                    <h3>📊 学习概况</h3>
+                    <div class="stats-grid" id="statsGrid">
+                        <div class="stat-item">
+                            <span class="stat-value" id="statTime">0</span>
+                            <span class="stat-label">学习时长(分钟)</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-value" id="statScenes">0/5</span>
+                            <span class="stat-label">探索场景</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-value" id="statOps">0</span>
+                            <span class="stat-label">操作次数</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-value" id="statAI">0</span>
+                            <span class="stat-label">AI互动</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="report-section">
+                    <h3>🎯 学习轨迹</h3>
+                    <div class="trajectory-chart" id="trajectoryChart">
+                        <!-- 动态生成 -->
+                    </div>
+                </div>
+
+                <div class="report-section">
+                    <h3>🧠 知识点掌握度</h3>
+                    <div class="skills-grid" id="skillsGrid">
+                        <!-- 动态生成 -->
+                    </div>
+                </div>
+
+                <div class="report-section">
+                    <h3>💡 AI个性化建议</h3>
+                    <div class="ai-suggestion" id="aiSuggestion">
+                        <!-- 动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="simulation.js"></script>
+    <script src="ai-assistant.js"></script>
+    <script src="learning-tracker.js"></script>
+    <script src="gutuo-3d.js"></script>
+    <script src="seabreeze-3d.js"></script>
+    <script src="mountain-3d.js"></script>
+    <script src="city-3d.js"></script>
+    <script src="basic-3d.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
