@@ -1,244 +1,169 @@
 /**
- * AI学习助手 - 苏格拉底式问答
- * 不直接给答案，引导学生思考
+ * AI学习助手 - 接入豆包大模型API
+ * 采用苏格拉底式问答，引导学生思考
  */
 class AIAssistant {
     constructor() {
-        // 预设的问答知识库（苏格拉底式引导）
-        this.knowledgeBase = {
-            '为什么热的地方气压反而低': {
-                response: `这是个很好的问题！让我们一起思考：
+        // 豆包API配置
+        this.apiKey = '9b7f5415-2575-412d-a9bb-aa1924a7e1a2';
+        this.apiUrl = 'https://ark.cn-beijing.volces.com/api/v3/chat/completions';
+        this.model = 'doubao-seed-1-6-lite-251015';
+        
+        // 系统提示词 - 苏格拉底式教学
+        this.systemPrompt = `你是一位高中地理AI学习助手，专门帮助学生理解"热力环流"相关知识。
 
-🤔 想象一下，空气受热后会发生什么变化？
-- 空气受热会膨胀
-- 膨胀后的空气会变轻，然后...上升！
+你的教学风格：
+1. 采用苏格拉底式追问，不直接给答案，而是通过提问引导学生思考
+2. 用生动的比喻和生活实例解释抽象概念
+3. 鼓励学生动手实验验证
+4. 回答简洁，每次回复不超过150字
 
-💡 当热空气上升后，地面附近的空气就变少了，所以气压就降低了。
+相关知识点：
+- 热力环流原理：受热不均→气压差→空气流动→形成环流
+- 海陆风：白天海风（陆地热），夜晚陆风（海洋热）
+- 山谷风：白天谷风（山坡热），夜晚山风（山坡冷）
+- 城市热岛：城市温度高于郊区，形成城郊环流
+- 闽南古厝穿堂风：天井热空气上升，形成自然通风
 
-👉 你可以在仿真平台切换到"分子视图"，观察一下两边空气分子的密度差异，这样会更直观哦！`,
-                followUp: '你理解了吗？要不要切换到分子视图看看？'
-            },
+回答时多用emoji表情，保持亲切友好的语气。`;
+
+        // 本地知识库作为备用
+        this.localKnowledgeBase = {
+            '为什么热的地方气压反而低': `🤔 想象一下，空气受热后会膨胀上升，地面的空气就变少了，所以气压降低。
+
+💡 就像热气球，热空气往上跑，下面就空了！
+
+👉 切换到"等压面视图"看看气压分布吧！`,
             
-            '什么是等压面': {
-                response: `好问题！让我用一个比喻来帮你理解：
+            '什么是等压面': `📊 等压面就是气压相等的面，像海平面是"等高面"一样。
 
-🌊 想象海平面——它是一个"等高面"，上面每个点的高度都相同。
+🔑 关键：温度不均时，等压面会弯曲！热的地方向上凸，冷的地方向下凹。
 
-📊 等压面就是"气压相等的面"，在这个面上，每个点的气压值都一样。
-
-🔑 关键点：
-- 在均匀大气中，等压面是水平的
-- 但当有温度差异时，等压面会发生弯曲！
-
-👉 切换到"等压面视图"，观察一下等压面是怎么弯曲的？弯曲的方向和温度有什么关系？`,
-                followUp: '试着调节温差，看看等压面的弯曲程度会怎么变化？'
-            },
+👉 切换视图观察一下！`,
             
-            '温差对环流有什么影响': {
-                response: `你问到了热力环流的核心！
+            '温差对环流有什么影响': `🔬 温差越大，气压差越大，空气流动越快！
 
-🔬 让我们做个实验：
-1. 先把温差调到5°C，观察空气流动速度
-2. 再把温差调到20°C，对比一下
+💡 就像水位差越大，水流越急。
 
-📈 你发现了什么规律？
-
-💡 提示：温差越大，意味着气压差越大，空气流动的"动力"就越...？
-
-👉 试着自己总结一下规律，然后告诉我你的发现！`,
-                followUp: '动手试试吧！调节温差滑块，观察环流强度的变化。'
-            },
-            
-            '热力环流是怎么形成的': {
-                response: `让我们一步步来理解：
-
-1️⃣ 首先，地面受热不均匀（比如A区温度高，B区温度低）
-
-2️⃣ 然后思考：热空气和冷空气分别会怎么运动？
-   - 热空气：膨胀→变轻→？
-   - 冷空气：收缩→变重→？
-
-3️⃣ 这样就形成了垂直方向的运动，那水平方向呢？
-   - 高空：哪边气压高？空气往哪流？
-   - 地面：哪边气压高？空气往哪流？
-
-4️⃣ 把这四个方向的运动连起来，就形成了一个...？
-
-👉 点击"开始模拟"，观察完整的环流过程！`,
-                followUp: '你能用自己的话描述一下热力环流的形成过程吗？'
-            },
-            
-            '海陆风是怎么形成的': {
-                response: `海陆风其实就是热力环流的一个实际应用！
-
-🌞 白天：
-- 陆地升温快还是海洋升温快？
-- 那么哪边的空气会上升？
-- 风从哪吹向哪？
-
-🌙 夜晚：
-- 陆地降温快还是海洋降温快？
-- 情况会反过来吗？
-
-👉 切换到"海陆风"场景，验证你的推测！
-
-💡 思考：为什么海边的夏天比较凉爽？`,
-                followUp: '你去过海边吗？有没有感受过海风？'
-            },
-            
-            '城市热岛效应': {
-                response: `城市热岛效应和热力环流密切相关！
-
-🏙️ 思考一下：
-- 城市和郊区，哪个温度更高？为什么？
-- 这会形成怎样的环流？
-
-🌬️ 这种环流会带来什么影响？
-- 郊区的空气会流向城市
-- 如果郊区有工厂，污染物会...？
-
-🏗️ 所以城市规划中要预留"通风廊道"
-
-👉 切换到"城市热岛"场景看看！`,
-                followUp: '你觉得城市应该怎么规划才能减轻热岛效应？'
-            },
-            
-            '闽南古厝穿堂风': {
-                response: `闽南古厝的穿堂风是古人智慧的结晶！
-
-🏠 古厝的设计特点：
-- 前后都有门
-- 中间有天井
-
-🤔 思考：
-- 天井被太阳晒热后，空气会怎样？
-- 这会在室内形成怎样的气流？
-
-💨 穿堂风的原理：
-- 天井热空气上升
-- 前后门的冷空气补充进来
-- 形成自然通风！
-
-👉 切换到"闽南古厝"场景，观察气流路径！`,
-                followUp: '你家乡有类似的传统建筑吗？'
-            },
-
-            '气压': {
-                response: `气压是个基础但重要的概念！
-
-📚 气压就是空气的重量产生的压力。
-
-🤔 思考几个问题：
-1. 空气有重量吗？（提示：一立方米空气约1.29kg）
-2. 气压和海拔有什么关系？
-3. 气压和温度有什么关系？
-
-💡 关键理解：
-- 温度高→空气膨胀上升→地面气压降低
-- 温度低→空气收缩下沉→地面气压升高
-
-👉 在实验中观察A区和B区的气压变化！`,
-                followUp: '你知道标准大气压是多少吗？'
-            }
+👉 试着调节温差滑块，观察环流强度变化！`
         };
-
-        // 默认回复
-        this.defaultResponses = [
-            `这是个有趣的问题！🤔 让我想想怎么引导你思考...
-
-你可以先观察一下实验现象，然后告诉我你看到了什么？`,
-            
-            `好问题！不过我想先问你：你觉得答案可能是什么？
-
-💡 先大胆猜测，然后我们一起验证！`,
-            
-            `这个问题涉及到热力环流的核心原理。
-
-👉 建议你：
-1. 先运行一下实验
-2. 切换不同的视图观察
-3. 调节参数看看变化
-
-然后告诉我你的发现！`
-        ];
     }
 
     /**
-     * 获取AI回复
-     * @param {string} question 用户问题
-     * @returns {object} 包含回复和后续问题
+     * 调用豆包API获取回复
+     */
+    async callDoubaoAPI(question) {
+        try {
+            const response = await fetch(this.apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${this.apiKey}`
+                },
+                body: JSON.stringify({
+                    model: this.model,
+                    messages: [
+                        { role: 'system', content: this.systemPrompt },
+                        { role: 'user', content: question }
+                    ],
+                    max_tokens: 500,
+                    temperature: 0.7
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`API请求失败: ${response.status}`);
+            }
+
+            const data = await response.json();
+            return data.choices[0].message.content;
+        } catch (error) {
+            console.error('豆包API调用失败:', error);
+            return null;
+        }
+    }
+
+    /**
+     * 获取AI回复（优先使用API，失败则用本地知识库）
+     */
+    async getResponseAsync(question) {
+        // 先尝试调用豆包API
+        const apiResponse = await this.callDoubaoAPI(question);
+        
+        if (apiResponse) {
+            return {
+                message: apiResponse,
+                followUp: '还有什么想问的吗？',
+                source: 'doubao'
+            };
+        }
+        
+        // API失败，使用本地知识库
+        return this.getResponse(question);
+    }
+
+    /**
+     * 同步获取回复（使用本地知识库）
      */
     getResponse(question) {
-        // 清理问题文本
         const cleanQuestion = question.trim().toLowerCase();
         
-        // 在知识库中查找匹配
-        for (const [key, value] of Object.entries(this.knowledgeBase)) {
+        // 在本地知识库中查找
+        for (const [key, value] of Object.entries(this.localKnowledgeBase)) {
             if (cleanQuestion.includes(key.toLowerCase()) || 
                 key.toLowerCase().includes(cleanQuestion)) {
                 return {
-                    message: value.response,
-                    followUp: value.followUp,
-                    matched: true
+                    message: value,
+                    followUp: '你理解了吗？动手试试吧！',
+                    source: 'local'
                 };
             }
         }
         
         // 关键词匹配
         const keywords = {
-            '气压': '气压',
-            '压强': '气压',
+            '气压': '为什么热的地方气压反而低',
             '温度': '温差对环流有什么影响',
             '温差': '温差对环流有什么影响',
-            '环流': '热力环流是怎么形成的',
-            '形成': '热力环流是怎么形成的',
-            '原理': '热力环流是怎么形成的',
-            '海风': '海陆风是怎么形成的',
-            '陆风': '海陆风是怎么形成的',
-            '海陆': '海陆风是怎么形成的',
-            '城市': '城市热岛效应',
-            '热岛': '城市热岛效应',
-            '古厝': '闽南古厝穿堂风',
-            '穿堂': '闽南古厝穿堂风',
             '等压': '什么是等压面'
         };
         
         for (const [keyword, mappedKey] of Object.entries(keywords)) {
             if (cleanQuestion.includes(keyword)) {
-                const value = this.knowledgeBase[mappedKey];
+                const value = this.localKnowledgeBase[mappedKey];
                 if (value) {
                     return {
-                        message: value.response,
-                        followUp: value.followUp,
-                        matched: true
+                        message: value,
+                        followUp: '继续探索吧！',
+                        source: 'local'
                     };
                 }
             }
         }
         
-        // 没有匹配，返回默认回复
-        const randomIndex = Math.floor(Math.random() * this.defaultResponses.length);
+        // 默认回复
         return {
-            message: this.defaultResponses[randomIndex],
+            message: `🤔 这是个好问题！
+
+让我们一起思考：你可以先运行实验，观察现象，然后告诉我你看到了什么？
+
+💡 动手实验是理解热力环流的最好方式！`,
             followUp: '有什么具体的现象让你困惑吗？',
-            matched: false
+            source: 'default'
         };
     }
 
     /**
      * 获取操作提示
-     * @param {string} action 用户操作
-     * @returns {string} 提示信息
      */
     getOperationTip(action) {
         const tips = {
-            'start': '实验开始了！注意观察空气的流动方向 👀',
-            'changeTemp': '温差改变了！看看环流强度有什么变化？',
-            'changeView': '视图切换了！从不同角度理解热力环流 📊',
-            'changeScene': '场景切换了！看看热力环流在实际中的应用 🌍',
-            'reset': '实验重置了，可以重新开始探究 🔄'
+            'start': '🚀 实验开始了！注意观察空气的流动方向',
+            'changeTemp': '🌡️ 温差改变了！看看环流强度有什么变化？',
+            'changeView': '👁️ 视图切换了！从不同角度理解热力环流',
+            'changeScene': '🌍 场景切换了！看看热力环流在实际中的应用',
+            'reset': '🔄 实验重置了，可以重新开始探究'
         };
-        
         return tips[action] || '';
     }
 }

@@ -162,8 +162,8 @@ document.addEventListener('DOMContentLoaded', () => {
         elements.chatContainer.scrollTop = elements.chatContainer.scrollHeight;
     }
 
-    // 处理用户提问
-    function handleQuestion(question) {
+    // 处理用户提问（异步，支持豆包API）
+    async function handleQuestion(question) {
         if (!question.trim()) return;
 
         // 显示用户消息
@@ -177,10 +177,33 @@ document.addEventListener('DOMContentLoaded', () => {
             learningTracker.recordAIInteraction();
         }
 
-        // 获取AI回复
-        setTimeout(() => {
-            const response = aiAssistant.getResponse(question);
+        // 清空输入框
+        elements.chatInput.value = '';
+
+        // 显示加载提示
+        const loadingMsg = document.createElement('div');
+        loadingMsg.className = 'chat-message ai loading';
+        loadingMsg.innerHTML = `
+            <div class="avatar">🤖</div>
+            <div class="message">思考中...</div>
+        `;
+        elements.chatContainer.appendChild(loadingMsg);
+        elements.chatContainer.scrollTop = elements.chatContainer.scrollHeight;
+
+        try {
+            // 调用豆包API获取回复
+            const response = await aiAssistant.getResponseAsync(question);
+            
+            // 移除加载提示
+            loadingMsg.remove();
+            
+            // 显示AI回复
             addChatMessage(response.message);
+            
+            // 如果是API回复，显示来源标识
+            if (response.source === 'doubao') {
+                console.log('✅ 豆包API回复成功');
+            }
 
             // 如果有后续问题，延迟显示
             if (response.followUp) {
@@ -188,10 +211,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     addChatMessage(`💬 ${response.followUp}`);
                 }, 1500);
             }
-        }, 500);
-
-        // 清空输入框
-        elements.chatInput.value = '';
+        } catch (error) {
+            // 移除加载提示
+            loadingMsg.remove();
+            
+            // 显示错误信息
+            addChatMessage('抱歉，AI助手暂时无法回复，请稍后再试。');
+            console.error('AI回复错误:', error);
+        }
     }
 
     // 事件监听：温度滑块
